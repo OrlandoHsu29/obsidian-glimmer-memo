@@ -605,3 +605,26 @@ test('startup restoration accepts a dedicated Markdown memo window',async()=>{
  f.leaf.getViewState=()=>({type:'markdown',state:{file:note.path}});
  await f.p.restoreDrawingWindow();assert.equal(f.p.leaf,f.leaf);assert.equal(f.p.hidden,true);
 });
+
+test('unpinning with hide-on-blur keeps the active topmost layer until hiding and refocuses the window',async()=>{
+ const f=fixture(),layers=[],focuses=[];f.p.hidden=false;f.p.settings.pinned=true;f.p.settings.hideOnBlur=true;
+ f.p.native.isAlwaysOnTop=()=>true;f.p.native.isFocused=()=>false;
+ f.p.native.focus=()=>focuses.push('focus');
+ f.p.native.setAlwaysOnTop=(...args)=>layers.push(args);
+ f.p.togglePin();
+ assert.equal(f.p.settings.pinned,false);assert.equal(f.p.hideLayerHeld,true);
+ assert.deepEqual(layers,[]);assert.deepEqual(focuses,['focus']);
+ f.leaf.view.forceSave=async()=>{};f.p.windowFade.fadeOut=async()=>true;
+ await GlimmerMemo.prototype.hide.call(f.p,'blur');
+ assert.equal(f.p.hidden,true);assert.equal(f.p.hideLayerHeld,false);
+ assert.deepEqual(layers,[[false]]);
+});
+
+test('unpinning with hide-on-blur disabled releases topmost cleanly and keeps focus',()=>{
+ const f=fixture(),layers=[],focuses=[];f.p.hidden=false;f.p.settings.pinned=true;f.p.settings.hideOnBlur=false;
+ f.p.native.isFocused=()=>true;f.p.native.focus=()=>focuses.push('focus');
+ f.p.native.setAlwaysOnTop=(...args)=>layers.push(args);
+ f.p.togglePin();
+ assert.equal(f.p.settings.pinned,false);assert.equal(f.p.hideLayerHeld,false);
+ assert.deepEqual(layers,[[false]]);assert.deepEqual(focuses,['focus']);
+});

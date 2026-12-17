@@ -664,7 +664,8 @@ export default class GlimmerMemo extends Plugin {
 
   private setWindowLayer(topmost: boolean) {
     const level = topmost && this.settings.pinned && process.platform === 'win32' ? 'pop-up-menu' : undefined;
-    this.native!.setAlwaysOnTop(topmost, level);
+    if (level) this.native!.setAlwaysOnTop(topmost, level);
+    else this.native!.setAlwaysOnTop(topmost);
   }
 
   private runWindowAction(action: () => void | Promise<void>) {
@@ -994,7 +995,13 @@ export default class GlimmerMemo extends Plugin {
     this.restoreWindowOpacity(true);
     this.settings.pinned = !this.settings.pinned;
     this.hideLayerHeld = !this.settings.pinned && this.settings.hideOnBlur && !this.hidden;
-    this.setWindowLayer(this.settings.pinned || this.hideLayerHeld);
+    // Keep the already-active topmost layer while unpinning with hide-on-blur
+    // enabled: downgrading from pop-up-menu on Windows can drop the window
+    // behind fullscreen apps or trigger a blur that immediately hides it.
+    if (this.settings.pinned) this.setWindowLayer(true);
+    else if (!this.hideLayerHeld) this.setWindowLayer(false);
+    else if (this.native!.isAlwaysOnTop?.() === false) this.setWindowLayer(true);
+    if (!this.hidden && (!this.native!.isFocused() || !this.settings.pinned)) this.native!.focus?.();
     this.updatePin();
     void this.saveData(this.settings).catch(error => this.report(error, true));
   }
