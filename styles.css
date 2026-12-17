@@ -75,6 +75,23 @@ body.glimmer-memo-window .glimmer-memo-bar .glimmer-memo-title {
 }
 .glimmer-memo-name-container [hidden] { display: none; }
 .glimmer-memo-window .excalidraw .tray-misc-tools-container { right: 6px; }
+.glimmer-memo-scroll-controls {
+  position: fixed; right: 18px; bottom: 18px; z-index: var(--layer-status-bar, 15);
+  display: flex; flex-direction: column; gap: 6px;
+  -webkit-app-region: no-drag;
+}
+.glimmer-memo-scroll-controls[hidden] { display: none; }
+.glimmer-memo-scroll-controls .glimmer-memo-scroll-button {
+  width: 32px; height: 32px; padding: 6px; border-radius: 999px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary); color: var(--text-muted);
+  box-shadow: var(--shadow-s); opacity: 0.78;
+  transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+.glimmer-memo-scroll-controls .glimmer-memo-scroll-button:hover,
+.glimmer-memo-scroll-controls .glimmer-memo-scroll-button:focus-visible {
+  opacity: 1; color: var(--text-normal); background: var(--background-modifier-hover);
+}
 .glimmer-memo-key-preview { display: block; padding: 16px; margin: 12px 0; text-align: center; font-size: var(--font-ui-medium); }
 .glimmer-memo-shortcut { white-space: nowrap; }
 .modal.glimmer-memo-new {

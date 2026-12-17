@@ -628,3 +628,9 @@ test('unpinning with hide-on-blur disabled releases topmost cleanly and keeps fo
  assert.equal(f.p.settings.pinned,false);assert.equal(f.p.hideLayerHeld,false);
  assert.deepEqual(layers,[[false]]);assert.deepEqual(focuses,['focus']);
 });
+
+test('scroll controls are shown only for Markdown notes and hidden for Excalidraw sketches',()=>{
+ const f=fixture();f.p.scrollControls={hidden:false};
+ f.p.updateScrollControls();assert.equal(f.p.scrollControls.hidden,true);
+ useNote(f);f.p.updateScrollControls();assert.equal(f.p.scrollControls.hidden,false);
+});

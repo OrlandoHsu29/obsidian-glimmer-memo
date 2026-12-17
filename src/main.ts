@@ -18,6 +18,7 @@ import { TrayIntegration, TrayPluginManager } from './tray-integration';
 import { WindowFade } from './window-fade';
 import { SettingsStore } from './settings-store';
 import { withoutMemoPopout } from './workspace-layout';
+import { scrollMemo, ScrollEdge } from './memo-scroll';
 
 interface Bounds { x: number; y: number; width: number; height: number }
 /**
@@ -101,6 +102,7 @@ export default class GlimmerMemo extends Plugin {
   private boundsTimer: ReturnType<typeof setTimeout> | null = null;
   private detach: (() => void) | null = null;
   private pinButton: HTMLButtonElement | null = null;
+  private scrollControls: HTMLDivElement | null = null;
   private wakeContents: DesktopWindow['webContents'] | null = null;
   private previousThrottling: boolean | null = null;
   private lastTrigger = 0;
@@ -565,6 +567,24 @@ export default class GlimmerMemo extends Plugin {
     const onClose = () => this.requestHide('close');
     closeButton.addEventListener('click', onClose);
     doc.body.append(bar);
+    const scrollControls = doc.createElement('div');
+    scrollControls.className = 'glimmer-memo-scroll-controls';
+    this.scrollControls = scrollControls;
+    const scrollTopButton = scrollControls.createEl('button', {cls: 'clickable-icon glimmer-memo-scroll-button', attr: {type: 'button'}});
+    setIcon(scrollTopButton, 'arrow-up-to-line');
+    scrollTopButton.setAttribute('aria-label', this.t('滚动到顶部', 'Scroll to top'));
+    const scrollBottomButton = scrollControls.createEl('button', {cls: 'clickable-icon glimmer-memo-scroll-button', attr: {type: 'button'}});
+    setIcon(scrollBottomButton, 'arrow-down-to-line');
+    scrollBottomButton.setAttribute('aria-label', this.t('滚动到底部', 'Scroll to bottom'));
+    const keepEditorFocus = (event: MouseEvent) => { event.preventDefault(); };
+    const onScrollTop = () => this.runWindowAction(() => { this.scrollMemoView('top'); });
+    const onScrollBottom = () => this.runWindowAction(() => { this.scrollMemoView('bottom'); });
+    scrollTopButton.addEventListener('mousedown', keepEditorFocus);
+    scrollBottomButton.addEventListener('mousedown', keepEditorFocus);
+    scrollTopButton.addEventListener('click', onScrollTop);
+    scrollBottomButton.addEventListener('click', onScrollBottom);
+    doc.body.append(scrollControls);
+    this.updateScrollControls();
     this.updatePin();
     const onBlur = () => this.runWindowAction(() => {
       this.drawingPicker?.hide();
@@ -636,6 +656,11 @@ export default class GlimmerMemo extends Plugin {
       nameInput.removeEventListener('blur', onNameBlur);
       nameInput.removeEventListener('keydown', onNameKey);
       this.newCanvasButton?.removeEventListener('click',onNewCanvas); this.newCanvasButton = null;
+      scrollTopButton.removeEventListener('mousedown', keepEditorFocus);
+      scrollBottomButton.removeEventListener('mousedown', keepEditorFocus);
+      scrollTopButton.removeEventListener('click', onScrollTop);
+      scrollBottomButton.removeEventListener('click', onScrollBottom);
+      scrollControls.remove(); this.scrollControls = null;
       bar.remove(); doc.body.classList.remove('glimmer-memo-window');
     };
     this.app.workspace.requestSaveLayout();
@@ -846,6 +871,19 @@ export default class GlimmerMemo extends Plugin {
       this.nameButton.setText(name);
       this.nameButton.setAttribute('aria-label', `${name} — ${this.t('单击切换，双击重命名', 'Click to switch; double-click to rename')}`);
     }
+    this.updateScrollControls();
+  }
+
+  private updateScrollControls() {
+    if (!this.scrollControls) return;
+    this.scrollControls.hidden = memoType(this.settings.file) !== 'note';
+  }
+
+  private scrollMemoView(edge: ScrollEdge) {
+    if (!this.alive() || this.hidden || memoType(this.settings.file) !== 'note') return;
+    const view = this.leaf?.view as { containerEl?: HTMLElement } | undefined;
+    const root = view?.containerEl ?? this.popout?.doc.querySelector('.workspace-leaf-content') ?? this.popout?.doc.body;
+    scrollMemo(root, edge);
   }
 
   private rememberFile(path: string) {
@@ -1070,7 +1108,7 @@ export default class GlimmerMemo extends Plugin {
     this.hideGeneration++; this.hiding = false; this.clearBlur();
     if (this.boundsTimer) clearTimeout(this.boundsTimer);
     this.boundsTimer = null;
-    this.detach?.(); this.detach = null; this.pinButton = null;
+    this.detach?.(); this.detach = null; this.pinButton = null; this.scrollControls = null;
     this.restoreThrottling();
     this.leaf = null; this.popout = null; this.native = null; this.hidden = false;
   }
